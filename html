@@ -1,0 +1,394 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NEON BEAT</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    background: #090b18;
+    color: white;
+    font-family: Arial, sans-serif;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+}
+
+.container {
+    width: 100%;
+    max-width: 520px;
+    background: #15182b;
+    border: 1px solid #343b64;
+    border-radius: 20px;
+    padding: 28px;
+    text-align: center;
+    box-shadow: 0 0 35px #343b6433;
+}
+
+h1 {
+    color: #5eeaff;
+    letter-spacing: 5px;
+    margin-bottom: 8px;
+}
+
+.subtitle {
+    color: #929bbd;
+    margin-bottom: 30px;
+}
+
+.music-option {
+    width: 100%;
+    padding: 16px;
+    margin: 7px 0;
+    background: #222744;
+    color: white;
+    border: 1px solid #414b78;
+    border-radius: 10px;
+    cursor: pointer;
+    font-size: 15px;
+}
+
+.music-option:hover {
+    background: #303b68;
+}
+
+.music-option.selected {
+    border: 2px solid #5eeaff;
+    background: #253b5b;
+}
+
+.status {
+    margin: 22px 0;
+    padding: 14px;
+    background: #0d1226;
+    border-radius: 10px;
+    color: #5eeaff;
+    min-height: 45px;
+}
+
+.controls {
+    display: flex;
+    gap: 10px;
+}
+
+.controls button {
+    flex: 1;
+    padding: 14px;
+    border: none;
+    border-radius: 9px;
+    cursor: pointer;
+    font-weight: bold;
+    background: #5eeaff;
+    color: #101426;
+}
+
+.controls button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+audio {
+    width: 100%;
+    margin-top: 22px;
+}
+
+.duration {
+    color: #929bbd;
+    font-size: 13px;
+    margin-top: 12px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>NEON BEAT</h1>
+    <p class="subtitle">SELECT YOUR MUSIC</p>
+
+    <button class="music-option"
+        onclick="loadMusic('trap', this)">
+        🎵 TRAP HIP-HOP
+    </button>
+
+    <button class="music-option"
+        onclick="loadMusic('metal', this)">
+        ⚡ HYBRID METAL
+    </button>
+
+    <button class="music-option"
+        onclick="loadMusic('orchestra', this)">
+        🎼 UPLIFTING ORCHESTRA
+    </button>
+
+    <div class="status" id="musicStatus">
+        음악을 선택해 주세요.
+    </div>
+
+    <div class="controls">
+        <button id="previewBtn"
+            onclick="playMusic()" disabled>
+            미리 듣기
+        </button>
+
+        <button id="pauseBtn"
+            onclick="pauseMusic()" disabled>
+            일시정지
+        </button>
+    </div>
+
+    <audio id="audioPlayer" preload="metadata"></audio>
+
+    <div class="duration" id="duration">
+        재생 시간: --:--
+    </div>
+
+</div>
+
+<script>
+
+// ====================================
+// 1. 음악 파일 데이터
+// ====================================
+
+const musicLibrary = {
+
+    trap: {
+        name: "TRAP HIP-HOP",
+        file: "./music/trap-hiphop.mp3"
+    },
+
+    metal: {
+        name: "HYBRID METAL",
+        file: "./music/hybrid-metal.mp3"
+    },
+
+    orchestra: {
+        name: "UPLIFTING ORCHESTRA",
+        file: "./music/orchestral.mp3"
+    }
+
+};
+
+
+// ====================================
+// 2. 오디오 설정
+// ====================================
+
+const audioPlayer =
+    document.getElementById("audioPlayer");
+
+const musicStatus =
+    document.getElementById("musicStatus");
+
+const durationText =
+    document.getElementById("duration");
+
+const previewBtn =
+    document.getElementById("previewBtn");
+
+const pauseBtn =
+    document.getElementById("pauseBtn");
+
+let selectedMusic = null;
+let loadRequestId = 0;
+
+
+// ====================================
+// 3. 시간 표시 함수
+// ====================================
+
+function formatTime(seconds) {
+
+    if (!Number.isFinite(seconds)) {
+        return "--:--";
+    }
+
+    const minutes = Math.floor(seconds / 60);
+
+    const secs = Math.floor(seconds % 60);
+
+    return (
+        String(minutes).padStart(2, "0") +
+        ":" +
+        String(secs).padStart(2, "0")
+    );
+
+}
+
+
+// ====================================
+// 4. 음악 로드 함수
+// ====================================
+
+function loadMusic(musicId, button) {
+
+    const music = musicLibrary[musicId];
+
+    if (!music) {
+        musicStatus.textContent =
+            "음악 정보를 찾을 수 없습니다.";
+        return;
+    }
+
+    const requestId = ++loadRequestId;
+
+    selectedMusic = music;
+
+    // 기존 음악 정지
+    audioPlayer.pause();
+
+    // 이전 파일 제거
+    audioPlayer.removeAttribute("src");
+
+    // 음악 상태 초기화
+    previewBtn.disabled = true;
+    pauseBtn.disabled = true;
+
+    durationText.textContent =
+        "재생 시간: --:--";
+
+    musicStatus.textContent =
+        music.name + " 불러오는 중...";
+
+    // 선택된 버튼 표시
+    document.querySelectorAll(".music-option")
+        .forEach(btn => {
+            btn.classList.remove("selected");
+        });
+
+    if (button) {
+        button.classList.add("selected");
+    }
+
+    // 파일 경로 지정
+    const musicURL = new URL(
+        music.file,
+        document.baseURI
+    ).href;
+
+    audioPlayer.src = musicURL;
+
+    // 음악 로드
+    audioPlayer.load();
+
+
+    // 음악 로드 완료
+    audioPlayer.onloadedmetadata = function() {
+
+        if (requestId !== loadRequestId) return;
+
+        musicStatus.textContent =
+            "✓ " + music.name + " 로드 완료";
+
+        durationText.textContent =
+            "재생 시간: " +
+            formatTime(audioPlayer.duration);
+
+        previewBtn.disabled = false;
+
+    };
+
+
+    // 음악 로드 오류
+    audioPlayer.onerror = function() {
+
+        if (requestId !== loadRequestId) return;
+
+        const errorCode = audioPlayer.error
+            ? audioPlayer.error.code
+            : "알 수 없음";
+
+        musicStatus.textContent =
+            "음악 로드 실패: " + music.file;
+
+        console.error("음악 파일 로드 실패");
+        console.error("파일 경로:", musicURL);
+        console.error("오류 코드:", errorCode);
+
+        previewBtn.disabled = true;
+
+        alert(
+            "음악을 불러오지 못했습니다.\n\n" +
+            "파일: " + music.file +
+            "\n오류 코드: " + errorCode +
+            "\n\nGitHub의 music 폴더와 파일명을 확인하세요."
+        );
+
+    };
+
+}
+
+
+// ====================================
+// 5. 음악 재생
+// ====================================
+
+async function playMusic() {
+
+    if (!selectedMusic) {
+        musicStatus.textContent =
+            "먼저 음악을 선택해 주세요.";
+        return;
+    }
+
+    try {
+
+        await audioPlayer.play();
+
+        musicStatus.textContent =
+            "▶ " + selectedMusic.name + " 재생 중";
+
+        pauseBtn.disabled = false;
+
+    } catch (error) {
+
+        console.error("재생 오류:", error);
+
+        musicStatus.textContent =
+            "재생할 수 없습니다. 다시 시도해 주세요.";
+
+    }
+
+}
+
+
+// ====================================
+// 6. 음악 일시정지
+// ====================================
+
+function pauseMusic() {
+
+    audioPlayer.pause();
+
+    musicStatus.textContent =
+        "Ⅱ 음악 일시정지";
+
+}
+
+
+// ====================================
+// 7. 음악 종료 처리
+// ====================================
+
+audioPlayer.onended = function() {
+
+    musicStatus.textContent =
+        "음악 재생이 완료되었습니다.";
+
+};
+
+</script>
+
+</body>
+</html>
